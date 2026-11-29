@@ -17,7 +17,7 @@ const loadBuilding = cachedLoader(id => {
   const rooms = new Map(report.catalog.map(r=>[r.id,r]));
   const route = createRouteFinder(floors, report.transitions);
   return {id,rooms,route,map:JSON.stringify({floors:plan.floorGeometries,catalog:report.catalog})};
-}, Number(process.env.MODEL_CACHE_SIZE ?? 1));
+}, Number(process.env.MODEL_CACHE_SIZE ?? 2));
 const assets=new Map();
 for (const [url,type] of Object.entries({
   '/':'text/html', '/app.js':'text/javascript', '/floor-map.js':'text/javascript', '/style.css':'text/css'
