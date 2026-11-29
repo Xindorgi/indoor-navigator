@@ -1,6 +1,7 @@
 // Проверяем пары по связным компонентам того же графа, по которому строит путь сервер.
 import fs from 'node:fs';
 import { Floor, access, inspect, readPlan } from './navigation.mjs';
+import { isWalkable, walkableNeighbors, walkableTransitions } from '../src/navigation/walkability.mjs';
 
 const read = file => JSON.parse(fs.readFileSync(file));
 const pairs = n => n * (n - 1) / 2;
@@ -19,23 +20,21 @@ for (const id of fs.readdirSync('data/buildings')) {
     f.group = new Int32Array(f.cells.length);
     const queue = new Int32Array(f.cells.length);
     for (let i=0;i<f.cells.length;i++) {
-      if (f.cells[i] !== 0 || f.group[i]) continue;
+      if (!isWalkable(f,i) || f.group[i]) continue;
       const group = parent.length;
       parent.push(group);
       f.group[i]=group; queue[0]=i;
       let end=1;
       for(let j=0;j<end;j++) {
         const n=queue[j];
-        for(const m of [n-1,n+1,n-f.width,n+f.width]) {
-          if(f.cells[m]===0 && !f.group[m]) { f.group[m]=group; queue[end++]=m; }
+        for(const m of walkableNeighbors(f,n)) {
+          if(!f.group[m]) { f.group[m]=group; queue[end++]=m; }
         }
       }
     }
   }
-  for(const {from,to,point} of model.transitions) {
-    const a=floors.get(from), b=floors.get(to);
-    const x=a.group[a.index(point)], y=b.group[b.index(point)];
-    if(x && y) parent[root(x)]=root(y);
+  for(const {lower,start,upper,end} of walkableTransitions(floors,model.transitions)) {
+    parent[root(lower.group[start])]=root(upper.group[end]);
   }
   const groups=new Map();
   const missing=[];

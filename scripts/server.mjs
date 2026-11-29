@@ -2,6 +2,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import { Floor, readPlan } from './navigation.mjs';
+import { walkableNeighbors, walkableTransitions } from '../src/navigation/walkability.mjs';
 const read = file => JSON.parse(fs.readFileSync(file));
 const buildings = fs.readdirSync('data/buildings',{withFileTypes:true})
   .filter(entry=>entry.isDirectory()).map(({name:id})=>({
@@ -18,11 +19,9 @@ function loadBuilding(id) {
   let size = 0;
   for (const f of floors) { f.offset = size; size += f.cells.length; }
   const links = new Map();
-  for (const {from,to,point,type} of report.transitions) {
-    const a=levels.get(from), b=levels.get(to);
-    const i=a.index(point), j=b.index(point);
-    if (a.cells[i]!==0 || b.cells[j]!==0) continue;
-    for (const [x,y] of [[a.offset+i,b.offset+j],[b.offset+j,a.offset+i]]) {
+  for (const {lower,start,upper,end,type} of walkableTransitions(levels, report.transitions)) {
+    const first = lower.offset + start, second = upper.offset + end;
+    for (const [x,y] of [[first,second],[second,first]]) {
       if (!links.has(x)) links.set(x,[]);
       links.get(x).push({id:y,type});
     }
@@ -38,7 +37,7 @@ function loadBuilding(id) {
       const id=queue[head++];
       if(id<f.offset||id>=f.offset+f.cells.length) f=floors.find(g=>id>=g.offset&&id<g.offset+g.cells.length);
       const i=id-f.offset;
-      for(const j of [i-1,i+1,i-f.width,i+f.width]) if(f.cells[j]===0) add(f.offset+j,id);
+      for(const j of walkableNeighbors(f,i)) add(f.offset+j,id);
       for(const edge of links.get(id)??[]) add(edge.id,id);
     }
     if(prev[last]===-1) return null;
