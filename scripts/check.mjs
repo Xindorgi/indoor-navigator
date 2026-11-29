@@ -24,7 +24,9 @@ for (const entry of fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isDire
     assert.deepEqual(aboveGround(report),aboveGround(coarse));
     const subject = name => report.catalog.find(e=>e.name === name);
     assert.equal(subject('Гл.-103').status,'approximate');
-    assert.equal(subject('9-312').status,'unconfirmed');
+    for (const name of ['Гл.-024','Гл.-029','Гл.-135','Гл.-126','Гл.-135а','9-114','Универсальный читательный зал','9-312']) {
+      assert.equal(subject(name).status,'approximate',name);
+    }
     assert.equal(subject('Гл.-425').building,'Главный корпус');
     for (const name of ['9-602','9-604']) assert.match(subject(name).description,/служба технической поддержки/);
   }
