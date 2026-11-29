@@ -3,6 +3,6 @@ services:
   navigator:
     build: .
     environment:
-      MODEL_CACHE_SIZE: "${MODEL_CACHE_SIZE:-2}"
+      MODEL_CACHE_SIZE: "${MODEL_CACHE_SIZE:-3}"
     ports:
       - "127.0.0.1:8080:8080"
