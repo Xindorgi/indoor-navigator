@@ -5,7 +5,7 @@ import { Floor, access, inspect, readPlan } from './navigation.mjs';
 const read = file => JSON.parse(fs.readFileSync(file));
 const pairs = n => n * (n - 1) / 2;
 const results = [];
-for (const id of fs.readdirSync('data/buildings').filter(id => id !== 'tulsu')) {
+for (const id of fs.readdirSync('data/buildings')) {
   const dir = 'data/buildings/' + id;
   const model = inspect(dir, 30);
   const floors = new Map(readPlan(dir).floorGeometries.map(g => [g.name,new Floor(g,30)]));
