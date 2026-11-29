@@ -6,4 +6,4 @@ COPY src ./src
 RUN node scripts/check.mjs
 COPY web ./web
 EXPOSE 8080
-CMD ["node", "scripts/server.mjs"]
+CMD ["node", "src/server/server.mjs"]

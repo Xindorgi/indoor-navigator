@@ -1,9 +1,9 @@
 // Загрузка моделей корпусов и HTTP-интерфейс навигатора.
 import http from 'node:http';
 import fs from 'node:fs';
-import { Floor } from '../src/navigation/floor.mjs';
-import { readPlan } from '../src/navigation/read-plan.mjs';
-import { createRouteFinder } from '../src/navigation/route-finder.mjs';
+import { Floor } from '../navigation/floor.mjs';
+import { readPlan } from '../navigation/read-plan.mjs';
+import { createRouteFinder } from '../navigation/route-finder.mjs';
 const read = file => JSON.parse(fs.readFileSync(file));
 const buildings = fs.readdirSync('data/buildings',{withFileTypes:true})
   .filter(entry=>entry.isDirectory()).map(({name:id})=>({
