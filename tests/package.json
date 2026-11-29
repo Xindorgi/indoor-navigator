@@ -1,0 +1,11 @@
+{
+  "name": "campus-navigator-acceptance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node acceptance.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}
