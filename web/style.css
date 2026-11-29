@@ -13,3 +13,4 @@
 
 .room-picker{position:absolute;top:12px;left:12px;max-width:min(350px,90%);max-height:75%;overflow:auto;background:white;border:1px solid var(--edge);border-radius:12px;padding:14px;box-shadow:0 4px 18px rgb(0 96 100 / 14%)}.room-picker strong{display:block;margin:0 30px 10px 0}.room-picker button{margin:2px}.room-picker .dismiss{float:right;padding:0 7px}.room-picker button:not(.dismiss){background:var(--mist)}svg .room-label{pointer-events:bounding-box;cursor:pointer}svg polygon:hover{cursor:pointer}svg polyline,svg circle{pointer-events:none}
 select#building{display:block;width:100%;padding:10px;margin-top:6px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);font:inherit;color:inherit}
+.admin-link { color: white; background: #006064; padding: .4rem .8rem; border-radius: .4rem; text-decoration: none; }

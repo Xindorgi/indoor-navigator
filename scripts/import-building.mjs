@@ -52,6 +52,14 @@ async function expandSharedLink(value,download) {
 
 export async function importBuilding(input, title, {root = 'imports', download = fetch} = {}) {
   const source = await resolveComplexId(input,download);
+  const bundledRoot = new URL('../data/buildings/',import.meta.url);
+  const bundled = await fs.readdir(bundledRoot);
+  for (const dir of bundled) {
+    if (dir === source || (!/^\d+$/.test(dir) &&
+        String(JSON.parse(await fs.readFile(new URL(dir+'/plan.json',bundledRoot))).id) === source)) {
+      throw new Error('Здание с этим ID уже есть в навигаторе.');
+    }
+  }
   const id = 'floors-' + source;
   const destination = path.join(root,id);
   if (await fs.stat(destination).catch(error => {

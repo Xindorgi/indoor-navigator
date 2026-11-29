@@ -29,7 +29,7 @@ const map=createFloorMap(data,(room,field)=>{
 function clear(preserveView=false){
   version++;
   map.clearRoute(preserveView);
-  result.textContent='Выберите аудитории и постройте маршрут.';
+  result.textContent='Выберите объекты и постройте маршрут.';
 }
 const a=el('from'),b=el('to');
 if(building.id==='tulsu'){a.value='9-102';b.value='9-202'}
@@ -37,7 +37,7 @@ clear();a.oninput=b.oninput=()=>clear();
 el('swap').onclick=()=>{[a.value,b.value]=[b.value,a.value];clear()};
 document.querySelector('form').onsubmit=async e=>{
   e.preventDefault();clear();const id=version,from=names.get(a.value.trim()),to=names.get(b.value.trim());
-  if(!from||!to){result.textContent='Выберите обе аудитории из списка.';return}
+  if(!from||!to){result.textContent='Выберите оба объекта из списка.';return}
   try{
     const reply=await fetch('/api/route?'+new URLSearchParams({building:building.id,from:from.id,to:to.id})).then(r=>r.json());
     if(id!==version)return;if(reply.error){result.textContent=reply.error;return}

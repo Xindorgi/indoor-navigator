@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Вход в панель</title>
+<style>body{font:1rem/1.5 system-ui;color:#1d7074;background:#f4f9f9}main{max-width:22rem;margin:10vh auto;padding:2rem;background:white}label,input{display:block}input,button{font:inherit;padding:.6rem;margin-bottom:1rem}button{background:#006064;color:white;border:0}</style>
+<main><h1>Вход в панель</h1><form>
+<label>Логин<input name="login" autocomplete="username" required></label>
+<label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+<button>Войти</button></form><p role="status"></p></main>
+<script type="module">
+const form=document.querySelector('form');
+form.onsubmit=async event=>{
+  event.preventDefault();
+  const status=document.querySelector('[role=status]');
+  try {
+    const res=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+    if(res.ok) location.reload();
+    else status.textContent=await res.text();
+  } catch {status.textContent='Ошибка соединения.'}
+};
+</script></html>

@@ -42,11 +42,11 @@ http.createServer((req,res)=>{
   if(u.pathname==='/api/route'||u.pathname==='/api/map'){
     const id=u.searchParams.get('building')??'tulsu';
     const imported=/^floors-\d{1,20}$/.test(id) && fs.existsSync('imports/'+id+'/report.json');
-    if(!imported && !buildings.some(b=>b.id===id))return send(404,'application/json',JSON.stringify({error:'Корпус не найден.'}));
+    if(!imported && !buildings.some(b=>b.id===id))return send(404,'application/json',JSON.stringify({error:'Здание не найдено.'}));
     const {rooms,route,map}=loadBuilding(id);
     if(u.pathname==='/api/map')return send(200,'application/json',map);
     const a=rooms.get(u.searchParams.get('from')),b=rooms.get(u.searchParams.get('to'));
-    let error=!a||!b?'Выберите две аудитории из списка.':a===b?'Выбрана одна и та же аудитория.':!a.approach||!b.approach?'Вход в выбранное помещение пока не подтверждён.':'';
+    let error=!a||!b?'Выберите два объекта из списка.':a===b?'Выбран один и тот же объект.':!a.approach||!b.approach?'Вход в выбранное помещение пока не подтверждён.':'';
     const segments=error?null:route(a,b);
     if(!segments&&!error) error='Связный путь не найден.';
     return send(error?422:200,'application/json',JSON.stringify(error?{error}:{segments}));

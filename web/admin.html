@@ -13,6 +13,7 @@
 </style>
 <main>
   <h1>Добавить здание</h1>
+  <button id="logout" type="button">Выйти</button>
   <p>Откройте поэтажную схему в <a href="https://2gis.ru/" target="_blank" rel="noopener">2ГИС</a> и вставьте ссылку из меню «Поделиться» или полный адрес из виджета этажей.</p>
   <form>
     <label>Ссылка 2ГИС или ID комплекса<input name="source" required placeholder="https://go.2gis.com/…" maxlength="2048"></label>
@@ -25,6 +26,11 @@
 </main>
 <script type="module">
   const form = document.querySelector('form');
+  const headers={'Content-Type':'application/json','X-CSRF-Token':'__CSRF_TOKEN__'};
+  document.querySelector('#logout').onclick=async()=>{
+    const response=await fetch('/logout',{method:'POST',headers});
+    if(response.ok || response.status===401)location.reload();
+  };
   const status = document.querySelector('[role=status]');
   const link = document.querySelector('#open');
   const quality = document.querySelector('#quality');
@@ -64,8 +70,9 @@
     quality.replaceChildren();
     status.textContent = 'Загрузка этажей и подготовка маршрутизации…';
     try {
-      const response = await fetch('/import',{method:'POST',headers:{'Content-Type':'application/json'},
+      const response = await fetch('/import',{method:'POST',headers,
         body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+      if(response.status===401){location.reload();return;}
       if (!response.ok) throw new Error(await response.text());
       const result = await response.json();
       showReport(result.quality);

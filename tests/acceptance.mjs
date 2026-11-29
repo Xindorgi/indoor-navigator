@@ -77,10 +77,10 @@ await example('Общий контур читального зала: выбра
   const visible=await page.getByRole('button',{name:'Отсюда',exact:true}).isVisible();
   await page.keyboard.press('Escape');return [visible,await page.locator('.room-picker').isHidden()];
 });
-await example('Одинаковые аудитории','Выбрана одна и та же аудитория.',async()=>{
-  await to.fill('9-102');await submit.click();await page.getByText('Выбрана одна и та же аудитория.',{exact:true}).waitFor();return page.locator('#result').innerText();
+await example('Одинаковые аудитории','Выбран один и тот же объект.',async()=>{
+  await to.fill('9-102');await submit.click();await page.getByText('Выбран один и тот же объект.',{exact:true}).waitFor();return page.locator('#result').innerText();
 });
-await example('Неизвестное имя','Выберите обе аудитории из списка.',async()=>{
+await example('Неизвестное имя','Выберите оба объекта из списка.',async()=>{
   await to.fill('нет-такой-аудитории');await submit.click();return page.locator('#result').innerText();
 });
 await example('Пустое обязательное поле',true,async()=>{

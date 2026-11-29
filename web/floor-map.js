@@ -12,7 +12,7 @@ export function createFloorMap(data, onRoomSelected) {
     picker.replaceChildren();
     picker.hidden=false;
     const close=document.createElement('button');
-    close.textContent='×';close.className='dismiss';close.setAttribute('aria-label','Закрыть выбор аудитории');
+    close.textContent='×';close.className='dismiss';close.setAttribute('aria-label','Закрыть выбор объекта');
     close.onclick=()=>{picker.hidden=true};
     picker.append(close);
     function button(text,action){
