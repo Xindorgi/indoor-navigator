@@ -59,7 +59,13 @@ function loadBuilding(id) {
   current={id,rooms,route,map:JSON.stringify({floors:plan.floorGeometries,catalog:report.catalog})};
   return current;
 }
-const assets=new Map(['/','/app.js','/style.css'].map((url,i)=>[url,{type:['text/html','text/javascript','text/css'][i],body:fs.readFileSync('web/'+(url==='/'?'index.html':url.slice(1)))}]));
+const assets=new Map();
+for (const [url,type] of Object.entries({
+  '/':'text/html', '/app.js':'text/javascript', '/floor-map.js':'text/javascript', '/style.css':'text/css'
+})) {
+  const file=url==='/'?'index.html':url.slice(1);
+  assets.set(url,{type,body:fs.readFileSync('web/'+file)});
+}
 assets.set('/api/buildings',{type:'application/json',body:JSON.stringify(buildings)});
 http.createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');
