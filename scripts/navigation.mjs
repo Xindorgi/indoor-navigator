@@ -71,7 +71,7 @@ function diagnose(floor, origin) {
   return 'disconnected-on-grid';
 }
 
-export function inspect(dir, step) {
+export function inspect(dir, step, { includeBusinesses = false } = {}) {
   const read = name => JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
   const plan = readPlan(dir);
   const corrections = fs.existsSync(path.join(dir,'corrections.json')) ? read('corrections.json') : {};
@@ -112,7 +112,16 @@ export function inspect(dir, step) {
     for (const f of floors) for (let i=0;i<f.cells.length;i++) f.public[i]=Number(f.cells[i]===0);
   }
   for (const f of floors) {
-    for (const e of f.entities.filter(e=>e.sublayer === 'Cabinet_caption' || e.sublayer === 'Cabinet_caption_underground')) {
+    const destinations = f.entities.filter(e=>e.sublayer === 'Cabinet_caption' || e.sublayer === 'Cabinet_caption_underground');
+    if (includeBusinesses) {
+      // У организации может быть несколько филиалов или подписей на разных этажах.
+      f.entities.forEach((e, index) => {
+        if (e.sublayer === 'Anchor' && e.firmId && e.text?.trim()) {
+          destinations.push({...e, id: `firm-${f.name}-${index}`});
+        }
+      });
+    }
+    for (const e of destinations) {
       const patch = corrections[e.id] ?? {};
       const rooms = f.rooms.filter(r=>r.area.some(ring=>contains(ring,e.coordinates))).map(r=>r.id);
       const origin = patch.inside ?? e.coordinates;

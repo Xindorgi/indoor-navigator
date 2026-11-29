@@ -28,7 +28,7 @@ async function build(a,b){
 const view=()=>page.locator('#map').getAttribute('viewBox');
 const floor=num=>page.locator('#levels').getByRole('button',{name:String(num),exact:true}).click();
 await example('Открыть главную страницу','11 планов, 8 этажей, 370 целей',async()=>{
-  await open();return (await page.locator('#building option').count())+' планов, '+(await page.locator('#levels button').count())+' этажей, '+(await page.locator('#rooms option').count())+' целей';
+  await open();return (await page.locator('#building option:not([value^="floors-"])').count())+' планов, '+(await page.locator('#levels button').count())+' этажей, '+(await page.locator('#rooms option').count())+' целей';
 });
 await example('Ввести 9-102 и 9-110', ['Этаж 1 · До 9-110'],()=>build('9-102','9-110'));
 await example('Построить 9-102 → 9-202 и открыть последний этап','2 этапа, этаж 2, финиш Б',async()=>{

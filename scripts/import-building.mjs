@@ -1,0 +1,70 @@
+// Скачивает поэтажный план и публикует его вместе с подготовленной моделью одним переименованием.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { inspect } from './navigation.mjs';
+import { auditPlan } from './connectivity.mjs';
+
+export function complexId(input) {
+  const value = String(input ?? '').trim();
+  if (/^\d{1,20}$/.test(value)) return value;
+  let url;
+  try { url = new URL(value); } catch {}
+  if (url?.protocol === 'https:') {
+    if (url.hostname === 'tulsu.ru' && /^\d{1,20}$/.test(url.searchParams.get('corpus'))) {
+      return url.searchParams.get('corpus');
+    }
+    if (['2gis.ru','www.2gis.ru','floors.api.2gis.ru'].includes(url.hostname)) {
+      const match = url.pathname.match(/\/(?:geo|complexes)\/(\d{1,20})(?:\/|$)/);
+      if (match) return match[1];
+    }
+  }
+  throw new Error('Укажите числовой ID комплекса или полную ссылку на здание 2ГИС с /geo/.');
+}
+
+export async function importBuilding(input, title, {root = 'imports', download = fetch} = {}) {
+  const source = complexId(input);
+  const id = 'floors-' + source;
+  const destination = path.join(root,id);
+  if (await fs.stat(destination).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+  })) throw new Error('Этот план уже импортирован.');
+
+  const url = 'https://floors.api.2gis.ru/complexes/'+source+'?fields=floorGeometries,outdoors';
+  const response = await download(url,{signal:AbortSignal.timeout(30000),redirect:'error'});
+  if (!response.ok) throw new Error('Источник этажей вернул HTTP '+response.status+'. Проверьте ID комплекса и наличие плана.');
+  const plan = await response.json();
+  if (!plan?.floorGeometries?.length || !Array.isArray(plan.entities) ||
+      !plan.floorGeometries.every(f=>f.rooms?.some(r=>r.sublayer==='Floor' && r.area?.some(ring=>ring.length>=6)))) {
+    throw new Error('Для здания нет подходящей геометрии этажей.');
+  }
+  const name = title?.trim() || plan.name || id;
+  if (typeof name !== 'string' || name.length>160) throw new Error('Название должно содержать до 160 символов.');
+  await fs.mkdir(root,{recursive:true});
+  const stage = await fs.mkdtemp(path.join(root,'.pending-'));
+  try {
+    await fs.writeFile(path.join(stage,'building.json'), JSON.stringify({name,sourceId:source}));
+    await fs.writeFile(path.join(stage,'plan.json'),JSON.stringify(plan));
+    const report = inspect(stage,30,{includeBusinesses:true});
+    const available = report.catalog.filter(room=>room.approach).length;
+    if (available < 2) throw new Error('Менее двух помещений с доступной точкой подхода. План не добавлен.');
+    if (report.catalog.some(r=>typeof r.id!=='string' || !r.id) ||
+        new Set(report.catalog.map(r=>r.id)).size !== report.catalog.length) {
+      throw new Error('План содержит помещения без уникальных идентификаторов.');
+    }
+    const audit = auditPlan(stage,report,name);
+    const connected = audit.pairs-audit.failed;
+    if (!connected) throw new Error('Между целями нет связного маршрута.');
+    await fs.writeFile(path.join(stage,'audit.json'),JSON.stringify(audit));
+    await fs.writeFile(path.join(stage,'report.json'),JSON.stringify(report));
+    await fs.rename(stage,destination);
+    return {id,name,floors:report.floors.length,targets:report.catalog.length,available,connected,pairs:audit.pairs};
+  } finally {
+    await fs.rm(stage,{recursive:true,force:true});
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try { console.log(await importBuilding(process.argv[2],process.argv[3])); }
+  catch (error) { console.error(error.message); process.exitCode=1; }
+}

@@ -11,8 +11,9 @@ const buildings = fs.readdirSync('data/buildings',{withFileTypes:true})
     id,name:read('data/buildings/'+id+'/building.json').name
   })).sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
 const loadBuilding = cachedLoader(id => {
-  const plan = readPlan('data/buildings/'+id);
-  const report = read('build/'+id+'.json');
+  const imported = id.startsWith('floors-');
+  const plan = readPlan((imported ? 'imports/' : 'data/buildings/')+id);
+  const report = read(imported ? 'imports/'+id+'/report.json' : 'build/'+id+'.json');
   const floors = plan.floorGeometries.map(g => new Floor(g, report.step));
   const rooms = new Map(report.catalog.map(r=>[r.id,r]));
   const route = createRouteFinder(floors, report.transitions);
@@ -25,13 +26,23 @@ for (const [url,type] of Object.entries({
   const file=url==='/'?'index.html':url.slice(1);
   assets.set(url,{type,body:fs.readFileSync('web/'+file)});
 }
-assets.set('/api/buildings',{type:'application/json',body:JSON.stringify(buildings)});
+function importedBuildings() {
+  if (!fs.existsSync('imports')) return [];
+  return fs.readdirSync('imports',{withFileTypes:true})
+    .filter(entry=>entry.isDirectory() && /^floors-\d{1,20}$/.test(entry.name))
+    .map(({name:id})=>({id,name:read('imports/'+id+'/building.json').name}));
+}
 http.createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');
   const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8'});res.end(data)};
+  if(u.pathname==='/api/buildings'){
+    const listed=[...buildings,...importedBuildings()].sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
+    return send(200,'application/json',JSON.stringify(listed));
+  }
   if(u.pathname==='/api/route'||u.pathname==='/api/map'){
     const id=u.searchParams.get('building')??'tulsu';
-    if(!buildings.some(b=>b.id===id))return send(404,'application/json',JSON.stringify({error:'Корпус не найден.'}));
+    const imported=/^floors-\d{1,20}$/.test(id) && fs.existsSync('imports/'+id+'/report.json');
+    if(!imported && !buildings.some(b=>b.id===id))return send(404,'application/json',JSON.stringify({error:'Корпус не найден.'}));
     const {rooms,route,map}=loadBuilding(id);
     if(u.pathname==='/api/map')return send(200,'application/json',map);
     const a=rooms.get(u.searchParams.get('from')),b=rooms.get(u.searchParams.get('to'));

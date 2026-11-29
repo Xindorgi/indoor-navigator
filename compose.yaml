@@ -1,8 +1,22 @@
 name: tulsu-navigator
 services:
   navigator:
+    image: tulsu-navigator-local
     build: .
     environment:
       MODEL_CACHE_SIZE: "${MODEL_CACHE_SIZE:-3}"
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      - ./imports:/app/imports:ro
+  admin:
+    profiles: ["admin"]
+    image: tulsu-navigator-local
+    pull_policy: never
+    command: ["node", "scripts/admin.mjs"]
+    environment:
+      ADMIN_BIND: "0.0.0.0"
+    ports:
+      - "127.0.0.1:8091:8091"
+    volumes:
+      - ./imports:/app/imports

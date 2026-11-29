@@ -3,7 +3,7 @@ const el = id => document.getElementById(id);
 
 export function createFloorMap(data, onRoomSelected) {
   const svg = el('map');
-  let floor='1',segments=[],box,full;
+  let floor=data.floors.find(level=>level.name==='1')?.name ?? data.floors[0].name,segments=[],box,full;
   const picker=document.createElement('section');
   picker.className='room-picker';
   picker.hidden=true;

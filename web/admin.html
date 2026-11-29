@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Добавить здание · indoor-navigator</title>
+<style>
+  body {font: 1rem/1.5 system-ui; background:#f4f9f9; color:#16393b; margin:0}
+  main {max-width:34rem; margin:8vh auto; padding:2rem; background:white; border-top:4px solid #01939a}
+  label,input {display:block} label {margin:1rem 0}
+  input {box-sizing:border-box; width:100%; padding:.7rem; font:inherit}
+  button {background:#006064; color:white; border:0; padding:.7rem 1rem; font:inherit; cursor:pointer}
+  a {color:#006064}
+</style>
+<main>
+  <h1>Добавить здание</h1>
+  <p>Выберите здание с этажами на <a href="https://2gis.ru/" target="_blank" rel="noopener">карте 2ГИС</a> и скопируйте полную ссылку из адресной строки.</p>
+  <form>
+    <label>Ссылка на здание или ID комплекса<input name="source" required placeholder="https://2gis.ru/город/geo/…" maxlength="1024"></label>
+    <label>Название в навигаторе (по умолчанию из плана)<input name="name" maxlength="160"></label>
+    <button>Скачать и добавить</button>
+  </form>
+  <p role="status"></p>
+  <a id="open" hidden>Открыть план в навигаторе</a>
+</main>
+<script>
+  const form = document.querySelector('form');
+  const status = document.querySelector('[role=status]');
+  const link = document.querySelector('#open');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    form.querySelector('button').disabled = true;
+    link.hidden = true;
+    status.textContent = 'Загрузка этажей и подготовка маршрутизации…';
+    try {
+      const response = await fetch('/import',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+      if (!response.ok) throw new Error(await response.text());
+      const result = await response.json();
+      status.textContent = result.name+' · этажей: '+result.floors+' · целей с подходом: '+result.available+' из '+result.targets+' · связных пар: '+result.connected+' из '+result.pairs+'.';
+      link.href = 'http://127.0.0.1:8080/?building='+encodeURIComponent(result.id);
+      link.hidden = false;
+    } catch (error) { status.textContent = error.message; }
+    finally { form.querySelector('button').disabled = false; }
+  };
+</script>
+</html>
