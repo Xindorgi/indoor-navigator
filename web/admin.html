@@ -20,22 +20,56 @@
     <button>Скачать и добавить</button>
   </form>
   <p role="status"></p>
+  <section id="quality"></section>
   <a id="open" hidden>Открыть план в навигаторе</a>
 </main>
-<script>
+<script type="module">
   const form = document.querySelector('form');
   const status = document.querySelector('[role=status]');
   const link = document.querySelector('#open');
+  const quality = document.querySelector('#quality');
+  function showReport(report) {
+    quality.replaceChildren();
+    const add = (parent,tag,text) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    };
+    add(quality,'h2',report.sourceName || 'Название в 2ГИС не указано');
+    add(quality,'p',report.address || 'Адрес в 2ГИС не указан');
+    add(quality,'p','Доступно маршрутов: '+report.percent.toLocaleString('ru',{maximumFractionDigits:1})+'% ('+report.connected+' из '+report.pairs+' пар).');
+    for (const level of report.levels) {
+      const details = document.createElement('details');
+      quality.append(details);
+      add(details,'summary','Этаж '+level.floor+' · '+(level.issues.length?'замечаний: '+level.issues.length:'замечаний по подходам нет'));
+      if (level.issues.length) {
+        const list = add(details,'ul','');
+        level.issues.forEach(issue=>add(list,'li',issue));
+      }
+    }
+  }
+  const saved = new URLSearchParams(location.search).get('report');
+  if (/^floors-\d{1,20}$/.test(saved)) {
+    try {
+      const response = await fetch('/reports/'+saved);
+      if (!response.ok) throw new Error(await response.text());
+      showReport(await response.json());
+    } catch (error) { status.textContent = error.message; }
+  }
   form.onsubmit = async event => {
     event.preventDefault();
     form.querySelector('button').disabled = true;
     link.hidden = true;
+    quality.replaceChildren();
     status.textContent = 'Загрузка этажей и подготовка маршрутизации…';
     try {
       const response = await fetch('/import',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(Object.fromEntries(new FormData(form)))});
       if (!response.ok) throw new Error(await response.text());
       const result = await response.json();
+      showReport(result.quality);
+      history.replaceState(null,'','/?report='+result.id);
       status.textContent = result.name+' · этажей: '+result.floors+' · целей с подходом: '+result.available+' из '+result.targets+' · связных пар: '+result.connected+' из '+result.pairs+'.';
       link.href = 'http://127.0.0.1:8080/?building='+encodeURIComponent(result.id);
       link.hidden = false;

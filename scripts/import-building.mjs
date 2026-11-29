@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspect } from './navigation.mjs';
 import { auditPlan } from './connectivity.mjs';
+import { importReport } from './import-report.mjs';
 
 export function complexId(input) {
   const value = String(input ?? '').trim();
@@ -82,10 +83,11 @@ export async function importBuilding(input, title, {root = 'imports', download =
     const audit = auditPlan(stage,report,name);
     const connected = audit.pairs-audit.failed;
     if (!connected) throw new Error('Между целями нет связного маршрута.');
+    const quality = importReport(plan,report,audit);
     await fs.writeFile(path.join(stage,'audit.json'),JSON.stringify(audit));
     await fs.writeFile(path.join(stage,'report.json'),JSON.stringify(report));
     await fs.rename(stage,destination);
-    return {id,name,floors:report.floors.length,targets:report.catalog.length,available,connected,pairs:audit.pairs};
+    return {id,name,floors:report.floors.length,targets:report.catalog.length,available,connected,pairs:audit.pairs,quality};
   } finally {
     await fs.rm(stage,{recursive:true,force:true});
   }

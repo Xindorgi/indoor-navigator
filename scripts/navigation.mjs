@@ -168,7 +168,7 @@ function nearestLanding(entity, candidates) {
   return best;
 }
 
-function landingPoint(floor, point, type) {
+export function landingPoint(floor, point, type) {
   if (floor.cells[floor.index(point)]===0) return point;
   if (type!=='Лифты' || !floor.rooms.some(r=>r.id===floor.cells[floor.index(point)] && r.sublayer==='Atrium')) return null;
   // Значок на границе атриума привязываем только к соседней ячейке коридора.

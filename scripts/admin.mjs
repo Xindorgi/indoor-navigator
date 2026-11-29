@@ -2,6 +2,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { importBuilding } from './import-building.mjs';
+import { importReport } from './import-report.mjs';
 
 const origin = 'http://127.0.0.1:8091';
 const page = await fs.readFile(new URL('../web/admin.html',import.meta.url));
@@ -12,7 +13,17 @@ http.createServer(async (req,res) => {
     res.end(body);
   }
   if (req.headers.host !== '127.0.0.1:8091') return send(403,'text/plain','Откройте '+origin);
-  if (req.method === 'GET' && req.url === '/') return send(200,'text/html',page);
+  if (req.method === 'GET' && req.url.split('?')[0] === '/') return send(200,'text/html',page);
+  const saved = /^\/reports\/(floors-\d{1,20})$/.exec(req.url);
+  if (req.method === 'GET' && saved) {
+    try {
+      const files = await Promise.all(['plan','report','audit'].map(async key =>
+        JSON.parse(await fs.readFile('imports/'+saved[1]+'/'+key+'.json','utf8'))));
+      return send(200,'application/json',JSON.stringify(importReport(...files)));
+    } catch (error) {
+      return send(error.code==='ENOENT'?404:500,'text/plain','Не удалось открыть отчёт здания.');
+    }
+  }
   if (req.method !== 'POST' || req.url !== '/import') return send(404,'text/plain','Страница не найдена.');
   if (req.headers.origin !== origin || req.headers['content-type'] !== 'application/json') {
     return send(403,'text/plain','Откройте локальную панель.');
