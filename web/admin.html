@@ -154,6 +154,7 @@
       history.replaceState(null,'','/?report='+result.id);
       status.textContent = result.name+' · этажей: '+result.floors+' · целей с подходом: '+result.available+' из '+result.targets+' · связных пар: '+result.connected+' из '+result.pairs+'.';
       const navigatorUrl=new URL('/',location.origin);
+      navigatorUrl.protocol='http:';
       navigatorUrl.port=location.hostname==='127.0.0.1'?'8080':'8081';
       navigatorUrl.searchParams.set('building',result.id);
       link.href=navigatorUrl.href;

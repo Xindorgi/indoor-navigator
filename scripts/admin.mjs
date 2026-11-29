@@ -1,5 +1,6 @@
 // Локальная панель импорта. Сервер посетителей имеет доступ к результатам только для чтения.
 import http from 'node:http';
+import https from 'node:https';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { importBuilding } from './import-building.mjs';
@@ -24,13 +25,19 @@ setInterval(()=>{
   for (const [key,session] of sessions) if(session.expires<=Date.now()) sessions.delete(key);
 },60000).unref();
 let importing = false;
-http.createServer(async (req,res) => {
+const lanTls=Boolean(process.env.NAVIGATOR_LAN_IP);
+const server=lanTls ? https.createServer({
+  key:await fs.readFile('/run/lan-tls/key.pem'),
+  cert:await fs.readFile('/run/lan-tls/cert.pem'),minVersion:'TLSv1.2'
+}) : http.createServer();
+const cookieFlags='; HttpOnly; SameSite=Strict; Path=/'+(lanTls?'; Secure':'');
+server.on('request',async (req,res) => {
   function send(code,type,body) {
     res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
     res.end(body);
   }
   if (!allowedHosts.has(req.headers.host)) return send(403,'text/plain','Неизвестный адрес панели.');
-  const origin = 'http://'+req.headers.host;
+  const origin = (lanTls?'https://':'http://')+req.headers.host;
   const key = req.headers.cookie?.match(/(?:^|;\s*)indoor_admin=([a-f0-9]{64})(?:;|$)/)?.[1];
   const session = sessions.get(key);
   const active = session && session.expires>Date.now();
@@ -55,7 +62,7 @@ http.createServer(async (req,res) => {
       sessions.delete(key);
       const token=randomBytes(32).toString('hex');
       sessions.set(token,{csrf:randomBytes(32).toString('hex'),expires:Date.now()+lifetime});
-      res.setHeader('Set-Cookie',cookie+'='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600');
+      res.setHeader('Set-Cookie',cookie+'='+token+cookieFlags+'; Max-Age=3600');
       return send(200,'text/plain','Вход выполнен.');
     } catch {return send(400,'text/plain','Некорректный запрос.');}
   }
@@ -63,7 +70,7 @@ http.createServer(async (req,res) => {
   if(req.method==='POST' && req.headers['x-csrf-token']!==session.csrf)return send(403,'text/plain','Обновите страницу.');
   if(req.method==='POST' && req.url==='/logout'){
     sessions.delete(key);
-    res.setHeader('Set-Cookie',cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+    res.setHeader('Set-Cookie',cookie+'='+cookieFlags+'; Max-Age=0');
     return send(200,'text/plain','Сессия завершена.');
   }
   if(req.method==='GET' && req.url==='/buildings'){

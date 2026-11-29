@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 const navigatorUrl=new URL(process.argv[2]);
 const adminUrl=new URL('/',navigatorUrl);
 adminUrl.port='8091';
+adminUrl.protocol='https:';
 const browser=await chromium.launch({channel:'chrome'});
 try {
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});

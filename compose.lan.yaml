@@ -5,6 +5,8 @@ services:
     ports:
       - "${NAVIGATOR_LAN_IP:?Set NAVIGATOR_LAN_IP}:8081:8080"
   admin:
+    volumes:
+      - ./.lan-tls/server:/run/lan-tls:ro
     environment:
       NAVIGATOR_LAN_IP: "${NAVIGATOR_LAN_IP:?Set NAVIGATOR_LAN_IP}"
     ports:
