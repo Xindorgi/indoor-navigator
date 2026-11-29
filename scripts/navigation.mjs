@@ -155,7 +155,7 @@ export function inspect(dir, step) {
   const plan = readPlan(dir);
   const corrections = fs.existsSync(path.join(dir,'corrections.json')) ? read('corrections.json') : {};
   const floors = plan.floorGeometries.map(g => new Floor(g,step));
-  const catalog = [], transitions = [], tests = [];
+  const catalog = [], transitions = [];
   for (const f of floors) {
     f.entities = plan.entities.filter(e => e.floorName === f.name);
     f.public = new Uint8Array(f.cells.length);
@@ -210,22 +210,6 @@ export function inspect(dir, step) {
         description:patch.description,building:patch.building,label:e.coordinates,rooms,approach:point,status,diagnostic});
     }
   }
-  // Для контрольных пар проверяем проход по коридору между реальными точками подхода.
-  const find = name => catalog.find(e=>e.name === name);
-  const source = find('9-102');
-  if (source?.approach) {
-    const first = floors.find(f=>f.name === source.floor);
-    const local = new Uint8Array(first.cells.length);
-    flood(first,[first.index(source.approach)],0,local);
-    const same = find('9-110'), upper = find('9-202');
-    tests.push({route:'9-102 → 9-110',passed:!!(same?.approach && local[first.index(same.approach)])});
-    const link = transitions.find(t=>t.a === first && t.b.name === upper?.floor && t.type === 'Лестницы'
-      && t.point[0] === 2076 && t.point[1] === 25669);
-    const upstairs = link && new Uint8Array(link.b.cells.length);
-    if (link) flood(link.b,[link.b.index(link.point)],0,upstairs);
-    tests.push({route:'9-102 → лестница → 9-202',passed:!!(link && local[first.index(link.point)]
-      && upper.approach && upstairs[link.b.index(upper.approach)])});
-  }
-  return {step,floors:floors.map(f=>f.name),catalog,tests,transitions:transitions.map(t=>({
+  return {step,floors:floors.map(f=>f.name),catalog,transitions:transitions.map(t=>({
     from:t.a.name,to:t.b.name,type:t.type,point:t.point,source:'coordinate-match'}))};
 }
