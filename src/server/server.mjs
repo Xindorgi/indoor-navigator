@@ -8,8 +8,8 @@ import { readPlan } from '../navigation/read-plan.mjs';
 import { createRouteFinder } from '../navigation/route-finder.mjs';
 const read = file => JSON.parse(fs.readFileSync(file));
 const {db} = openCatalog();
-const list = db.prepare('SELECT id,name FROM buildings');
-const lookup = db.prepare('SELECT directory FROM buildings WHERE id=?');
+const list = db.prepare('SELECT id,name FROM active_buildings');
+const lookup = db.prepare('SELECT directory FROM active_buildings WHERE id=?');
 const loadBuilding = cachedLoader(id => {
   const imported = id.startsWith('floors-');
   const plan = readPlan(lookup.get(id).directory);

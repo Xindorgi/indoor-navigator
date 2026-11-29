@@ -9,6 +9,25 @@ import { complexId, importBuilding, resolveComplexId } from '../scripts/import-b
 import { Floor } from '../src/navigation/floor.mjs';
 import { createRouteFinder } from '../src/navigation/route-finder.mjs';
 
+test('правки каталога сохраняются после переиндексации встроенных зданий',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'indoor-edits-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const options={root,file:path.join(root,'test.sqlite')};
+  const first=openCatalog(options);
+  try {
+    assert.throws(()=>first.edit('tulsu','  '),/название/);
+    first.edit('tulsu','Новое название');
+    first.edit('5067185235955034',null);
+  } finally {first.db.close();}
+  const second=openCatalog(options);
+  try {
+    const lookup=second.db.prepare('SELECT name FROM active_buildings WHERE id=?');
+    assert.equal(lookup.get('tulsu').name,'Новое название');
+    assert.equal(lookup.get('5067185235955034'),undefined);
+    assert.ok(second.hasSource('5067185235955034'));
+  } finally {second.db.close();}
+});
+
 test('выбор здания по ссылке или идентификатору без потери точности',()=>{
   const id = '70000000000000001';
   for (const value of [id,'https://2gis.ru/tula/geo/'+id,'https://tulsu.ru/schedule/map/?corpus='+id]) {

@@ -18,7 +18,15 @@ export function openCatalog({file=path.join(project,'catalog-data/buildings.sqli
         name TEXT NOT NULL, source_name TEXT, address TEXT, directory TEXT NOT NULL,
         floors INTEGER NOT NULL, targets INTEGER NOT NULL, available INTEGER NOT NULL,
         pairs INTEGER NOT NULL, connected INTEGER, imported_at TEXT
-      ) STRICT`);
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS building_edits (
+        id TEXT PRIMARY KEY, display_name TEXT, deleted INTEGER NOT NULL DEFAULT 0
+      ) STRICT;
+      CREATE VIEW IF NOT EXISTS active_buildings AS
+        SELECT b.id, COALESCE(e.display_name,b.name) AS name, b.address, b.floors,
+          b.connected,b.pairs,b.directory,b.source_name
+        FROM buildings b LEFT JOIN building_edits e ON b.id=e.id
+        WHERE COALESCE(e.deleted,0)=0`);
     const insert = db.prepare('INSERT INTO buildings VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
     const duplicate = db.prepare('SELECT id FROM buildings WHERE source_id IN (?,?) OR building_id IN (?,?)');
     function add(id, directory, meta, plan, report, audit, imported) {
@@ -56,6 +64,17 @@ export function openCatalog({file=path.join(project,'catalog-data/buildings.sqli
     });
     return {
       db,
+      edit(id,name) {
+        transaction(()=>{
+          if (!db.prepare('SELECT id FROM active_buildings WHERE id=?').get(id)) throw new Error('Здание не найдено.');
+          if (name===null) {
+            db.prepare('INSERT INTO building_edits(id,deleted) VALUES (?,1) ON CONFLICT(id) DO UPDATE SET deleted=1').run(id);
+          } else {
+            if (typeof name!=='string' || !name.trim() || name.trim().length>160) throw new Error('Введите название от 1 до 160 символов.');
+            db.prepare('INSERT INTO building_edits(id,display_name) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET display_name=excluded.display_name').run(id,name.trim());
+          }
+        });
+      },
       hasSource: id=>Boolean(duplicate.get(id,id,id,id)),
       publish(id,stage,destination,meta,plan,report,audit) {
         transaction(()=>{

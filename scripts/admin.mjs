@@ -4,6 +4,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { importBuilding } from './import-building.mjs';
 import { importReport } from './import-report.mjs';
+import { readPlan } from '../src/navigation/read-plan.mjs';
+import { auditPlan } from './connectivity.mjs';
 
 import { openCatalog } from '../src/server/building-catalog.mjs';
 
@@ -61,12 +63,32 @@ http.createServer(async (req,res) => {
     res.setHeader('Set-Cookie',cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
     return send(200,'text/plain','Сессия завершена.');
   }
-  const saved = /^\/reports\/(floors-\d{1,20})$/.exec(req.url);
+  if(req.method==='GET' && req.url==='/buildings'){
+    const rows=catalog.db.prepare('SELECT id,name,address,floors,connected,pairs FROM active_buildings').all();
+    return send(200,'application/json',JSON.stringify(rows.sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))));
+  }
+  const edit=/^\/buildings\/([\w-]+)\/(rename|delete)$/.exec(req.url);
+  if(req.method==='POST' && edit){
+    try {
+      const chunks=[]; let size=0;
+      for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,'text/plain','Слишком длинный запрос.');chunks.push(chunk);}
+      const data=JSON.parse(Buffer.concat(chunks));
+      if(edit[2]==='rename' && typeof data?.name!=='string')throw new Error('Введите название.');
+      catalog.edit(edit[1],edit[2]==='delete'?null:data.name);
+      return send(200,'text/plain','Сохранено.');
+    } catch(error){return send(400,'text/plain',error.message);}
+  }
+  const saved = /^\/reports\/([\w-]+)$/.exec(req.url);
   if (req.method === 'GET' && saved) {
     try {
-      const files = await Promise.all(['plan','report','audit'].map(async key =>
-        JSON.parse(await fs.readFile('imports/'+saved[1]+'/'+key+'.json','utf8'))));
-      return send(200,'application/json',JSON.stringify(importReport(...files)));
+      const row=catalog.db.prepare('SELECT * FROM active_buildings WHERE id=?').get(saved[1]);
+      if(!row)return send(404,'text/plain','Здание не найдено.');
+      const file=row.id.startsWith('floors-')?row.directory+'/report.json':'build/'+row.id+'.json';
+      const model=JSON.parse(await fs.readFile(file,'utf8'));
+      const plan=readPlan(row.directory);
+      const audit=row.connected===null ? auditPlan(row.directory,model,row.name) : {pairs:row.pairs,failed:row.pairs-row.connected};
+      const report=importReport({...plan,name:row.source_name,address:row.address},model,audit);
+      return send(200,'application/json',JSON.stringify(report));
     } catch (error) {
       return send(error.code==='ENOENT'?404:500,'text/plain','Не удалось открыть отчёт здания.');
     }
