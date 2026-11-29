@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { complexId, importBuilding } from '../scripts/import-building.mjs';
+import { complexId, importBuilding, resolveComplexId } from '../scripts/import-building.mjs';
 import { Floor } from '../src/navigation/floor.mjs';
 import { createRouteFinder } from '../src/navigation/route-finder.mjs';
 
@@ -14,6 +14,13 @@ test('выбор здания по ссылке или идентификато�
     assert.equal(complexId(value),id);
   }
   assert.throws(()=>complexId('https://2gis.ru/tula/firm/'+id));
+});
+
+test('ссылки из виджета этажей ведут к комплексу',async()=>{
+  const full = 'https://2gis.ru/tula/firm/5067077861773810/?utm_source=floors-widget.api.2gis.ru&utm_term=5067185235966202';
+  assert.equal(complexId(full),'5067185235966202');
+  assert.equal(await resolveComplexId('https://go.2gis.com/Ob32F',async()=>Response.redirect(full,307)),complexId(full));
+  await assert.rejects(resolveComplexId('https://go.2gis.com/expired',async()=>new Response(null,{status:404})),/не раскрылась/);
 });
 
 test('план организаций на этаже B1 публикуется только при наличии связной пары',async t=>{

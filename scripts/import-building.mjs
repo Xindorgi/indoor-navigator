@@ -17,13 +17,27 @@ export function complexId(input) {
     if (['2gis.ru','www.2gis.ru','floors.api.2gis.ru'].includes(url.hostname)) {
       const match = url.pathname.match(/\/(?:geo|complexes)\/(\d{1,20})(?:\/|$)/);
       if (match) return match[1];
+      if (url.searchParams.get('utm_source') === 'floors-widget.api.2gis.ru' &&
+          /^\d{1,20}$/.test(url.searchParams.get('utm_term'))) return url.searchParams.get('utm_term');
     }
   }
-  throw new Error('Укажите числовой ID комплекса или полную ссылку на здание 2ГИС с /geo/.');
+  throw new Error('В ссылке нет ID плана. Скопируйте ссылку из поэтажной схемы или введите ID комплекса.');
+}
+
+export async function resolveComplexId(input, download = fetch) {
+  const value = String(input ?? '').trim();
+  if (!/^https:\/\/go\.2gis\.com\/[A-Za-z0-9_-]+\/?$/i.test(value)) return complexId(value);
+  const reply = await download(value,{redirect:'manual',signal:AbortSignal.timeout(10000)});
+  const target = reply.headers.get('location');
+  await reply.body?.cancel();
+  if (reply.status < 300 || reply.status >= 400 || !target) {
+    throw new Error('Короткая ссылка не раскрылась. Вставьте полный адрес из браузера.');
+  }
+  return complexId(target);
 }
 
 export async function importBuilding(input, title, {root = 'imports', download = fetch} = {}) {
-  const source = complexId(input);
+  const source = await resolveComplexId(input,download);
   const id = 'floors-' + source;
   const destination = path.join(root,id);
   if (await fs.stat(destination).catch(error => {
