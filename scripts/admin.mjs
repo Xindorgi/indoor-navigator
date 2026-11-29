@@ -25,7 +25,7 @@ setInterval(()=>{
   for (const [key,session] of sessions) if(session.expires<=Date.now()) sessions.delete(key);
 },60000).unref();
 let importing = false;
-const lanTls=Boolean(process.env.NAVIGATOR_LAN_IP);
+const lanTls=process.env.ADMIN_TLS==='1';
 const server=lanTls ? https.createServer({
   key:await fs.readFile('/run/lan-tls/key.pem'),
   cert:await fs.readFile('/run/lan-tls/cert.pem'),minVersion:'TLSv1.2'

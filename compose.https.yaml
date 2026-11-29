@@ -1,0 +1,9 @@
+services:
+  navigator:
+    environment:
+      ADMIN_TLS: "1"
+  admin:
+    environment:
+      ADMIN_TLS: "1"
+    volumes:
+      - ./.lan-tls/server:/run/lan-tls:ro
