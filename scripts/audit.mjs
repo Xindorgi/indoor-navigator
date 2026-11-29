@@ -1,6 +1,8 @@
 // Проверяем пары по связным компонентам того же графа, по которому строит путь сервер.
 import fs from 'node:fs';
-import { Floor, access, inspect, readPlan } from './navigation.mjs';
+import { Floor } from '../src/navigation/floor.mjs';
+import { readPlan } from '../src/navigation/read-plan.mjs';
+import { access, inspect } from './navigation.mjs';
 import { isWalkable, walkableNeighbors, walkableTransitions } from '../src/navigation/walkability.mjs';
 
 const read = file => JSON.parse(fs.readFileSync(file));

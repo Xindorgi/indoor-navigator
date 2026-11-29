@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { Floor, inspect, readPlan } from '../scripts/navigation.mjs';
+import { Floor } from '../src/navigation/floor.mjs';
+import { readPlan } from '../src/navigation/read-plan.mjs';
+import { inspect } from '../scripts/navigation.mjs';
 import { isWalkable, walkableNeighbors, walkableTransitions } from '../src/navigation/walkability.mjs';
 
 const dir = fileURLToPath(new URL('../data/buildings/tulsu/', import.meta.url));
