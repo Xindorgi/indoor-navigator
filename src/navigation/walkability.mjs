@@ -13,9 +13,9 @@ export function* walkableNeighbors(floor, index) {
 
 // Каждая пара площадок задаёт одну двустороннюю связь. Метка нужна для инструкции посетителю.
 export function* walkableTransitions(levels, transitions) {
-  for (const {from, to, point, type} of transitions) {
+  for (const {from, to, point, endPoint = point, type} of transitions) {
     const lower = levels.get(from), upper = levels.get(to);
-    const start = lower.index(point), end = upper.index(point);
+    const start = lower.index(point), end = upper.index(endPoint);
     if (isWalkable(lower, start) && isWalkable(upper, end)) {
       yield {lower, start, upper, end, type};
     }

@@ -80,7 +80,7 @@ export function inspect(dir, step, { includeBusinesses = false } = {}) {
   for (const f of floors) {
     f.entities = plan.entities.filter(e => e.floorName === f.name);
     f.public = new Uint8Array(f.cells.length);
-    f.sights = f.entities.filter(e => /^(Лестницы|Лифты)\./u.test(e.text));
+    f.sights = f.entities.filter(e => /^(Лестницы|Лифты|Эскалаторы)\./u.test(e.text));
     const starts = f.entities.filter(e => e.sublayer === 's_floorentrance' && e.text === 'Вход');
     // Контрольная точка для этого набора — вход первого этажа.
     if (f.name === '1') flood(f,starts.map(e=>f.index(e.coordinates)),0,f.public);
@@ -89,18 +89,29 @@ export function inspect(dir, step, { includeBusinesses = false } = {}) {
     const next = floors.find(g => Number(g.name) === Number(f.name)+1);
     if (!next) continue;
     for (const a of f.sights) {
-      const b = next.sights.find(e => e.text.split('.')[0] === a.text.split('.')[0]
+      const type = a.text.split('.')[0];
+      let b;
+      if (type === 'Эскалаторы') {
+        if (a.humanReadableIconId !== 'escalator_up') continue;
+        const ups = f.sights.filter(e=>e.humanReadableIconId==='escalator_up');
+        const downs = next.sights.filter(e=>e.humanReadableIconId==='escalator_down');
+        b = nearestLanding(a,downs);
+        if (!b || nearestLanding(b,ups)!==a) continue;
+      } else b = next.sights.find(e => e.text.split('.')[0] === type
         && e.coordinates.every((v,i)=>v === a.coordinates[i]));
-      if (b) transitions.push({a:f,b:next,point:a.coordinates,type:a.text.split('.')[0]});
+      if (!b) continue;
+      const point = landingPoint(f,a.coordinates,type);
+      const endPoint = landingPoint(next,b.coordinates,type);
+      if (point && endPoint) transitions.push({a:f,b:next,point,endPoint,type});
     }
   }
   let changed;
   do {
     changed = false;
-    for (const {a,b,point} of transitions) {
-      for (const [from,to] of [[a,b],[b,a]]) {
-        const dest = to.index(point);
-        if (from.public[from.index(point)] && to.cells[dest] === 0 && !to.public[dest]) {
+    for (const {a,b,point,endPoint} of transitions) {
+      for (const [from,to,start,end] of [[a,b,point,endPoint],[b,a,endPoint,point]]) {
+        const dest = to.index(end);
+        if (from.public[from.index(start)] && to.cells[dest] === 0 && !to.public[dest]) {
           flood(to,[dest],0,to.public); changed = true;
         }
       }
@@ -141,5 +152,33 @@ export function inspect(dir, step, { includeBusinesses = false } = {}) {
     }
   }
   return {step,floors:floors.map(f=>f.name),catalog,transitions:transitions.map(t=>({
-    from:t.a.name,to:t.b.name,type:t.type,point:t.point,source:'coordinate-match'}))};
+    from:t.a.name,to:t.b.name,type:t.type,point:t.point,endPoint:t.endPoint,
+    source:t.type==='Эскалаторы'?'paired-landings':'coordinate-match'}))};
+}
+
+// У наклонного пролёта площадки смещены. Предел в координатах Floors
+// покрывает пролёты Гостиного двора (до 3471), исключая соседние группы.
+function nearestLanding(entity, candidates) {
+  let best, distance = 4000;
+  for (const candidate of candidates) {
+    const d = Math.hypot(...candidate.coordinates.map((v,i)=>v-entity.coordinates[i]));
+    if (d < distance) { best = candidate; distance = d; }
+    else if (d === distance) best = undefined;
+  }
+  return best;
+}
+
+function landingPoint(floor, point, type) {
+  if (floor.cells[floor.index(point)]===0) return point;
+  if (type!=='Лифты' || !floor.rooms.some(r=>r.id===floor.cells[floor.index(point)] && r.sublayer==='Atrium')) return null;
+  // Значок на границе атриума привязываем только к соседней ячейке коридора.
+  let best, distance = 2*floor.step;
+  for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]) {
+    const index = floor.index([point[0]+dx*floor.step,point[1]+dy*floor.step]);
+    if (floor.cells[index]!==0) continue;
+    const candidate = floor.point(index);
+    const d = Math.hypot(candidate[0]-point[0],candidate[1]-point[1]);
+    if (d<distance) {best=candidate; distance=d;}
+  }
+  return best;
 }
