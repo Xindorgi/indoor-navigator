@@ -1,4 +1,5 @@
 // Проверяем публикацию вместе с каталогом, сохранение исходника и откат при ошибке.
+import { openCatalog } from '../src/server/building-catalog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -32,8 +33,11 @@ test('план организаций на этаже B1 публикуется 
   t.after(()=>fs.rm(root,{recursive:true,force:true}));
   const geometry = {name:'B1',rooms:[{sublayer:'Floor',id:1,area:[[0,0,600,0,600,600,0,600]]}]};
   const entities = [120,420].map(x=>({text:'Магазин '+x,firmId:String(x),coordinates:[x,120],floorName:'B1',sublayer:'Anchor'}));
-  const plan = {name:'Центр',floorGeometries:[geometry],entities};
-  const options = {root,download:async()=>Response.json(plan)};
+  const plan = {id:'999',name:'Центр',floorGeometries:[geometry],entities};
+  const catalog = openCatalog({file:':memory:',root});
+  t.after(()=>catalog.db.close());
+  assert.ok(catalog.hasSource('5067185235966202'));
+  const options = {catalog,root,download:async()=>Response.json(plan)};
   const result = await importBuilding('123','',options);
   assert.equal(result.connected,1);
   const dir = path.join(root,result.id);
@@ -42,9 +46,22 @@ test('план организаций на этаже B1 публикуется 
   const route = createRouteFinder([new Floor(geometry,model.step)],model.transitions);
   assert.equal(route(...model.catalog)[0].floor,'B1');
   await assert.rejects(importBuilding('123','',options),/уже импортирован/);
+  await assert.rejects(importBuilding('999','',options),/уже импортирован/);
+  await assert.rejects(importBuilding('777','',options),/уже импортирован/);
+  delete plan.id;
   geometry.rooms.push({sublayer:'Technical_area',id:2,area:[[240,0,330,0,330,600,240,600]]});
   await assert.rejects(importBuilding('124','',options),/нет связного маршрута/);
   plan.entities=[];
   await assert.rejects(importBuilding('125','',options),/Менее двух/);
   assert.deepEqual(await fs.readdir(root),[result.id]);
+  const row = catalog.db.prepare('SELECT * FROM buildings WHERE id=?').get(result.id);
+  assert.equal(row.source_id,'123');
+  assert.equal(row.building_id,'999');
+  assert.equal(row.connected,1);
+  assert.ok(row.imported_at);
+  assert.equal(catalog.hasSource('125'),false);
+  const restored = openCatalog({file:':memory:',root});
+  try {
+    assert.deepEqual(restored.db.prepare('SELECT * FROM buildings WHERE id=?').get(result.id),row);
+  } finally {restored.db.close();}
 });

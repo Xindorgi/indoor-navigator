@@ -9,6 +9,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./imports:/app/imports:ro
+      - ./catalog-data:/app/catalog-data
   admin:
     image: tulsu-navigator-local
     pull_policy: never
@@ -21,3 +22,4 @@ services:
       - "127.0.0.1:8091:8091"
     volumes:
       - ./imports:/app/imports
+      - ./catalog-data:/app/catalog-data

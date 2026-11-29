@@ -1,4 +1,5 @@
 // Скачивает поэтажный план и публикует его вместе с подготовленной моделью одним переименованием.
+import { openCatalog } from '../src/server/building-catalog.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -50,16 +51,19 @@ async function expandSharedLink(value,download) {
   return target;
 }
 
-export async function importBuilding(input, title, {root = 'imports', download = fetch} = {}) {
-  const source = await resolveComplexId(input,download);
-  const bundledRoot = new URL('../data/buildings/',import.meta.url);
-  const bundled = await fs.readdir(bundledRoot);
-  for (const dir of bundled) {
-    if (dir === source || (!/^\d+$/.test(dir) &&
-        String(JSON.parse(await fs.readFile(new URL(dir+'/plan.json',bundledRoot))).id) === source)) {
-      throw new Error('Здание с этим ID уже есть в навигаторе.');
-    }
+export async function importBuilding(input, title, {root = 'imports', download = fetch, catalog} = {}) {
+  const owned = !catalog;
+  catalog ??= openCatalog({root});
+  try {
+    return await prepareBuilding(input,title,root,download,catalog);
+  } finally {
+    if (owned) catalog.db.close();
   }
+}
+
+async function prepareBuilding(input,title,root,download,catalog) {
+  const source = await resolveComplexId(input,download);
+  if (catalog.hasSource(source)) throw new Error('Этот план уже импортирован.');
   const id = 'floors-' + source;
   const destination = path.join(root,id);
   if (await fs.stat(destination).catch(error => {
@@ -79,7 +83,8 @@ export async function importBuilding(input, title, {root = 'imports', download =
   await fs.mkdir(root,{recursive:true});
   const stage = await fs.mkdtemp(path.join(root,'.pending-'));
   try {
-    await fs.writeFile(path.join(stage,'building.json'), JSON.stringify({name,sourceId:source}));
+    const meta = {name,sourceId:source,importedAt:new Date().toISOString()};
+    await fs.writeFile(path.join(stage,'building.json'),JSON.stringify(meta));
     await fs.writeFile(path.join(stage,'plan.json'),JSON.stringify(plan));
     const report = inspect(stage,30,{includeBusinesses:true});
     const available = report.catalog.filter(room=>room.approach).length;
@@ -94,7 +99,7 @@ export async function importBuilding(input, title, {root = 'imports', download =
     const quality = importReport(plan,report,audit);
     await fs.writeFile(path.join(stage,'audit.json'),JSON.stringify(audit));
     await fs.writeFile(path.join(stage,'report.json'),JSON.stringify(report));
-    await fs.rename(stage,destination);
+    catalog.publish(id,stage,destination,meta,plan,report,audit);
     return {id,name,floors:report.floors.length,targets:report.catalog.length,available,connected,pairs:audit.pairs,quality};
   } finally {
     await fs.rm(stage,{recursive:true,force:true});

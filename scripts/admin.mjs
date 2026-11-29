@@ -5,6 +5,9 @@ import fs from 'node:fs/promises';
 import { importBuilding } from './import-building.mjs';
 import { importReport } from './import-report.mjs';
 
+import { openCatalog } from '../src/server/building-catalog.mjs';
+
+const catalog = openCatalog();
 const origin = 'http://127.0.0.1:8091';
 const page = await fs.readFile(new URL('../web/admin.html',import.meta.url));
 const loginPage = await fs.readFile(new URL('../web/login.html',import.meta.url));
@@ -83,7 +86,7 @@ http.createServer(async (req,res) => {
       chunks.push(chunk);
     }
     const {source,name} = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    const result = await importBuilding(source,name);
+    const result = await importBuilding(source,name,{catalog});
     send(201,'application/json',JSON.stringify(result));
   } catch (error) {
     send(400,'text/plain',error.message);

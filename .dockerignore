@@ -1,5 +1,6 @@
 .env
 .git
 imports
+catalog-data
 tests/node_modules
 build
