@@ -10,7 +10,9 @@ import { auditPlan } from './connectivity.mjs';
 import { openCatalog } from '../src/server/building-catalog.mjs';
 
 const catalog = openCatalog();
-const origin = 'http://127.0.0.1:8091';
+const localHost = '127.0.0.1:8091';
+const allowedHosts = new Set([localHost]);
+if (process.env.NAVIGATOR_LAN_IP) allowedHosts.add(process.env.NAVIGATOR_LAN_IP+':8091');
 const page = await fs.readFile(new URL('../web/admin.html',import.meta.url));
 const loginPage = await fs.readFile(new URL('../web/login.html',import.meta.url));
 const sessions = new Map();
@@ -27,7 +29,8 @@ http.createServer(async (req,res) => {
     res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});
     res.end(body);
   }
-  if (req.headers.host !== '127.0.0.1:8091') return send(403,'text/plain','Откройте '+origin);
+  if (!allowedHosts.has(req.headers.host)) return send(403,'text/plain','Неизвестный адрес панели.');
+  const origin = 'http://'+req.headers.host;
   const key = req.headers.cookie?.match(/(?:^|;\s*)indoor_admin=([a-f0-9]{64})(?:;|$)/)?.[1];
   const session = sessions.get(key);
   const active = session && session.expires>Date.now();
@@ -118,4 +121,4 @@ http.createServer(async (req,res) => {
   } finally {
     importing = false;
   }
-}).listen(8091,process.env.ADMIN_BIND || '127.0.0.1',()=>console.log('Панель добавления зданий: '+origin));
+}).listen(8091,process.env.ADMIN_BIND || '127.0.0.1',()=>console.log('Панель добавления зданий: '+[...allowedHosts].join(', ')));

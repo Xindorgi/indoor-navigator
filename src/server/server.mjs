@@ -29,6 +29,12 @@ for (const [url,type] of Object.entries({
 }
 http.createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');
+  if (u.pathname==='/admin') {
+    const lan=process.env.NAVIGATOR_LAN_IP;
+    const host=lan && req.headers.host===lan+':8081' ? lan : '127.0.0.1';
+    res.writeHead(302,{Location:'http://'+host+':8091/','Cache-Control':'no-store'});
+    return res.end();
+  }
   const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8'});res.end(data)};
   if(u.pathname==='/api/buildings'){
     const listed=list.all().sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));

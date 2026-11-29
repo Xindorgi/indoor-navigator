@@ -153,7 +153,10 @@
       showReport(result.quality);
       history.replaceState(null,'','/?report='+result.id);
       status.textContent = result.name+' · этажей: '+result.floors+' · целей с подходом: '+result.available+' из '+result.targets+' · связных пар: '+result.connected+' из '+result.pairs+'.';
-      link.href = 'http://127.0.0.1:8080/?building='+encodeURIComponent(result.id);
+      const navigatorUrl=new URL('/',location.origin);
+      navigatorUrl.port=location.hostname==='127.0.0.1'?'8080':'8081';
+      navigatorUrl.searchParams.set('building',result.id);
+      link.href=navigatorUrl.href;
       link.hidden = false;
       await listBuildings();
     } catch (error) { status.textContent = error.message; }
