@@ -25,7 +25,14 @@ test('правки каталога сохраняются после переи
     assert.equal(lookup.get('tulsu').name,'Новое название');
     assert.equal(lookup.get('5067185235955034'),undefined);
     assert.ok(second.hasSource('5067185235955034'));
+    second.purge('5067185235955034');
   } finally {second.db.close();}
+  const third=openCatalog(options);
+  try {
+    assert.deepEqual(third.trash(),[]);
+    assert.equal(third.hasSource('5067185235955034'),false);
+    assert.throws(()=>third.restore('5067185235955034'),/нет в корзине/);
+  } finally {third.db.close();}
 });
 
 test('выбор здания по ссылке или идентификатору без потери точности',()=>{
@@ -82,5 +89,16 @@ test('план организаций на этаже B1 публикуется 
   const restored = openCatalog({file:':memory:',root});
   try {
     assert.deepEqual(restored.db.prepare('SELECT * FROM buildings WHERE id=?').get(result.id),row);
+    restored.edit(result.id,'Новое название');
+    restored.edit(result.id,null);
+    assert.equal(restored.trash()[0].name,'Новое название');
+    restored.restore(result.id);
+    assert.equal(restored.db.prepare('SELECT name FROM active_buildings WHERE id=?').get(result.id).name,'Новое название');
+    assert.throws(()=>restored.purge(result.id),/нет в корзине/);
+    restored.edit(result.id,null);
+    restored.purge(result.id);
+    assert.deepEqual(restored.trash(),[]);
+    assert.equal(restored.hasSource('999'),false);
+    assert.deepEqual(await fs.readdir(root),[]);
   } finally {restored.db.close();}
 });

@@ -9,10 +9,11 @@ import { createRouteFinder } from '../navigation/route-finder.mjs';
 const read = file => JSON.parse(fs.readFileSync(file));
 const {db} = openCatalog();
 const list = db.prepare('SELECT id,name FROM active_buildings');
-const lookup = db.prepare('SELECT directory FROM active_buildings WHERE id=?');
-const loadBuilding = cachedLoader(id => {
+const lookup = db.prepare('SELECT a.directory,b.imported_at FROM active_buildings a JOIN buildings b ON b.id=a.id WHERE a.id=?');
+const loadBuilding = cachedLoader(key => {
+  const [id] = key.split('|');
   const imported = id.startsWith('floors-');
-  const plan = readPlan(lookup.get(id).directory);
+  const plan = readPlan((imported?'imports/':'data/buildings/')+id);
   const report = read(imported ? 'imports/'+id+'/report.json' : 'build/'+id+'.json');
   const floors = plan.floorGeometries.map(g => new Floor(g, report.step));
   const rooms = new Map(report.catalog.map(r=>[r.id,r]));
@@ -35,8 +36,12 @@ http.createServer((req,res)=>{
   }
   if(u.pathname==='/api/route'||u.pathname==='/api/map'){
     const id=u.searchParams.get('building')??'tulsu';
-    if(!lookup.get(id))return send(404,'application/json',JSON.stringify({error:'Здание не найдено.'}));
-    const {rooms,route,map}=loadBuilding(id);
+    const row=lookup.get(id);
+    if(!row)return send(404,'application/json',JSON.stringify({error:'Здание не найдено.'}));
+    let model;
+    try {model=loadBuilding(id+'|'+(row.imported_at??''));}
+    catch(error){return send(error.code==='ENOENT'?404:500,'application/json',JSON.stringify({error:'Не удалось загрузить план здания.'}));}
+    const {rooms,route,map}=model;
     if(u.pathname==='/api/map')return send(200,'application/json',map);
     const a=rooms.get(u.searchParams.get('from')),b=rooms.get(u.searchParams.get('to'));
     let error=!a||!b?'Выберите два объекта из списка.':a===b?'Выбран один и тот же объект.':!a.approach||!b.approach?'Вход в выбранное помещение пока не подтверждён.':'';

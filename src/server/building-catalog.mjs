@@ -43,13 +43,24 @@ export function openCatalog({file=path.join(project,'catalog-data/buildings.sqli
       try { fn(); db.exec('COMMIT'); }
       catch (error) { db.exec('ROLLBACK'); throw error; }
     }
+    // Состояние 2 фиксируем до удаления файлов. После прерывания очистку завершит переиндексация.
+    function finishPurge(id) {
+      if (!/^floors-\d+$/.test(id)) return; // Встроенные планы входят в образ и могут иметь общий исходник.
+      const directory = path.resolve(root,id);
+      if (path.dirname(directory)!==path.resolve(root)) throw new Error('Некорректный путь здания.');
+      fs.rmSync(directory,{recursive:true,force:true});
+      db.prepare('DELETE FROM building_edits WHERE id=? AND deleted=2').run(id);
+    }
     // Блокировка исключает гонку между переиндексацией и публикацией нового каталога файлов.
     transaction(()=>{
       db.exec('DELETE FROM buildings');
+      const purged=new Set(db.prepare('SELECT id FROM building_edits WHERE deleted=2').all().map(row=>row.id));
+      for (const id of purged) finishPurge(id);
       const bundled = path.join(project,'data/buildings');
       const auditFile = path.join(project,'build/route-audit.json');
       const audits = fs.existsSync(auditFile) ? read(auditFile) : [];
       for (const id of fs.readdirSync(bundled)) {
+        if (purged.has(id)) continue;
         const directory = 'data/buildings/'+id;
         const meta = read(path.join(bundled,id,'building.json'));
         const plan = read(path.join(bundled,meta.source ?? id,'plan.json'));
@@ -64,6 +75,24 @@ export function openCatalog({file=path.join(project,'catalog-data/buildings.sqli
     });
     return {
       db,
+      trash() {
+        return db.prepare(`SELECT b.id,COALESCE(e.display_name,b.name) AS name,b.address
+          FROM buildings b JOIN building_edits e ON e.id=b.id WHERE e.deleted=1 ORDER BY name`).all();
+      },
+      restore(id) {
+        const result=db.prepare('UPDATE building_edits SET deleted=0 WHERE id=? AND deleted=1').run(id);
+        if (!result.changes) throw new Error('Здания нет в корзине.');
+      },
+      purge(id) {
+        transaction(()=>{
+          const result=db.prepare('UPDATE building_edits SET deleted=2,display_name=NULL WHERE id=? AND deleted=1').run(id);
+          if (!result.changes) throw new Error('Здания нет в корзине.');
+          db.prepare('DELETE FROM buildings WHERE id=?').run(id);
+        });
+        transaction(()=>{
+          if (db.prepare('SELECT id FROM building_edits WHERE id=? AND deleted=2').get(id)) finishPurge(id);
+        });
+      },
       edit(id,name) {
         transaction(()=>{
           if (!db.prepare('SELECT id FROM active_buildings WHERE id=?').get(id)) throw new Error('Здание не найдено.');

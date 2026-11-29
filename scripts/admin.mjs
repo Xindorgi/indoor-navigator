@@ -67,14 +67,17 @@ http.createServer(async (req,res) => {
     const rows=catalog.db.prepare('SELECT id,name,address,floors,connected,pairs FROM active_buildings').all();
     return send(200,'application/json',JSON.stringify(rows.sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))));
   }
-  const edit=/^\/buildings\/([\w-]+)\/(rename|delete)$/.exec(req.url);
+  if(req.method==='GET' && req.url==='/trash')return send(200,'application/json',JSON.stringify(catalog.trash()));
+  const edit=/^\/buildings\/([\w-]+)\/(rename|delete|restore|purge)$/.exec(req.url);
   if(req.method==='POST' && edit){
     try {
       const chunks=[]; let size=0;
       for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413,'text/plain','Слишком длинный запрос.');chunks.push(chunk);}
       const data=JSON.parse(Buffer.concat(chunks));
       if(edit[2]==='rename' && typeof data?.name!=='string')throw new Error('Введите название.');
-      catalog.edit(edit[1],edit[2]==='delete'?null:data.name);
+      if(edit[2]==='restore')catalog.restore(edit[1]);
+      else if(edit[2]==='purge')catalog.purge(edit[1]);
+      else catalog.edit(edit[1],edit[2]==='delete'?null:data.name);
       return send(200,'text/plain','Сохранено.');
     } catch(error){return send(400,'text/plain',error.message);}
   }
