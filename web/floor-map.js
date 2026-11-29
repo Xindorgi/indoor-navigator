@@ -47,25 +47,25 @@ export function createFloorMap(data, onRoomSelected) {
     const rooms=data.floors.find(g=>g.name===f).rooms;
     function polygon(ring,fill){const p=[];for(let i=0;i<ring.length;i+=2)p.push(ring[i]+','+(-ring[i+1]));return shape('polygon',{points:p.join(' '),fill})}
     const outlines=rooms.filter(r=>r.sublayer==='Floor');
-    const coords=[];for(const r of outlines)for(const ring of r.area){polygon(ring,'#fcfcf5');for(let i=0;i<ring.length;i+=2)coords.push([ring[i],ring[i+1]])}
+    const coords=[];for(const r of outlines)for(const ring of r.area){polygon(ring,'white');for(let i=0;i<ring.length;i+=2)coords.push([ring[i],ring[i+1]])}
     for(const r of rooms.filter(r=>r.sublayer!=='Floor')){
       const choices=targets.filter(target=>target.rooms.includes(r.id));
       for(const p of r.area){
-        const node=polygon(p,r.sublayer==='Technical_area'?'#d4dfd5':'#c4d9c8');
+        const node=polygon(p,r.sublayer==='Technical_area'?'var(--mist)':'var(--room)');
         if(choices.length)node.roomChoices=choices;
       }
     }
-    for(const r of rooms)for(const p of r.wallTop||[])polygon(p,'#698579').style.pointerEvents='none';
+    for(const r of rooms)for(const p of r.wallTop||[])polygon(p,'var(--ink)').style.pointerEvents='none';
     for(const r of targets){
-      const label=shape('text',{x:r.label[0],y:-r.label[1],fill:'#26483c','font-size':490,'text-anchor':'middle',class:'room-label'},r.name);
+      const label=shape('text',{x:r.label[0],y:-r.label[1],fill:'var(--deep)','font-size':490,'text-anchor':'middle',class:'room-label'},r.name);
       label.roomChoices=[r];
     }
     const visible=segments.filter(s=>s.floor===f);
     for(const s of visible){
       const points=s.points.map(p=>p[0]+','+-p[1]).join(' ');
-      for(const [stroke,width] of [['white',220],['#e45a26',130]])shape('polyline',{points,fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round'});
+      for(const [stroke,width] of [['white',220],['var(--teal)',130]])shape('polyline',{points,fill:'none',stroke,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round'});
       for(const [p,mark] of [[s.points[0],s===segments[0]?'А':'↕'],[s.points.at(-1),s===segments.at(-1)?'Б':'↕']]){
-        shape('circle',{cx:p[0],cy:-p[1],r:330,fill:'#ba441b',stroke:'white','stroke-width':60});
+        shape('circle',{cx:p[0],cy:-p[1],r:330,fill:'var(--deep)',stroke:'white','stroke-width':60});
         shape('text',{x:p[0],y:-p[1]+140,'text-anchor':'middle','font-size':410,fill:'white'},mark);
       }
     }
