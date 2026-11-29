@@ -32,14 +32,8 @@ http.createServer((req,res)=>{
   const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8'});res.end(data)};
   const lan=process.env.NAVIGATOR_LAN_IP;
   const onLan=Boolean(lan && req.headers.host===lan+':8081');
-  const guest=onLan && process.env.DEMO_MODE==='1';
-  if (guest && u.pathname==='/'){
-    const page=assets.get('/');
-    return send(200,page.type,page.body.toString().replace(/<a class="admin-link"[^>]*>[^<]*<\/a>/,''));
-  }
   if (u.pathname==='/admin') {
     const host=onLan ? lan : '127.0.0.1';
-    if(guest)return send(403,'text/plain','Администрирование доступно на ноутбуке.');
     res.writeHead(302,{Location:(process.env.ADMIN_TLS==='1'?'https://':'http://')+host+':8091/','Cache-Control':'no-store'});
     return res.end();
   }
