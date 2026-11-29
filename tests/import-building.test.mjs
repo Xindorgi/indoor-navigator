@@ -18,8 +18,12 @@ test('выбор здания по ссылке или идентификато�
 
 test('ссылки из виджета этажей ведут к комплексу',async()=>{
   const full = 'https://2gis.ru/tula/firm/5067077861773810/?utm_source=floors-widget.api.2gis.ru&utm_term=5067185235966202';
-  assert.equal(complexId(full),'5067185235966202');
-  assert.equal(await resolveComplexId('https://go.2gis.com/Ob32F',async()=>Response.redirect(full,307)),complexId(full));
+  const download = async url=>url.startsWith('https://go.') ? Response.redirect(full,307)
+    : new Response('{"5067077861773810":{"data":{"address":{"building_id":"5067185235951618"}}}}');
+  for (const url of [full,'https://go.2gis.com/Ob32F']) {
+    assert.equal(await resolveComplexId(url,download),'5067185235951618');
+  }
+  await assert.rejects(resolveComplexId(full,async()=>new Response('{}')),/определить здание/);
   await assert.rejects(resolveComplexId('https://go.2gis.com/expired',async()=>new Response(null,{status:404})),/не раскрылась/);
 });
 

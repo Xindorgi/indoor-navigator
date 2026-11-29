@@ -17,23 +17,36 @@ export function complexId(input) {
     if (['2gis.ru','www.2gis.ru','floors.api.2gis.ru'].includes(url.hostname)) {
       const match = url.pathname.match(/\/(?:geo|complexes)\/(\d{1,20})(?:\/|$)/);
       if (match) return match[1];
-      if (url.searchParams.get('utm_source') === 'floors-widget.api.2gis.ru' &&
-          /^\d{1,20}$/.test(url.searchParams.get('utm_term'))) return url.searchParams.get('utm_term');
     }
   }
   throw new Error('В ссылке нет ID плана. Скопируйте ссылку из поэтажной схемы или введите ID комплекса.');
 }
 
 export async function resolveComplexId(input, download = fetch) {
-  const value = String(input ?? '').trim();
-  if (!/^https:\/\/go\.2gis\.com\/[A-Za-z0-9_-]+\/?$/i.test(value)) return complexId(value);
+  let value = String(input ?? '').trim();
+  if (/^https:\/\/go\.2gis\.com\/[A-Za-z0-9_-]+\/?$/i.test(value)) {
+    value = await expandSharedLink(value,download);
+  }
+  const firm = value.match(/^https:\/\/(?:www\.)?2gis\.ru\/([a-z0-9_-]+)\/firm\/(\d{1,20})(?:[/?#]|$)/i);
+  if (!firm) return complexId(value);
+  // Параметры виджета могут относиться к ранее открытому корпусу.
+  const response = await download('https://2gis.ru/'+firm[1]+'/firm/'+firm[2],{redirect:'error',signal:AbortSignal.timeout(15000)});
+  if (response.ok) {
+    const html = await response.text();
+    const address = html.match(new RegExp('"'+firm[2]+'":\\{"data":\\{"address":\\{[^{}]*?"building_id":"(\\d{1,20})"'));
+    if (address) return address[1];
+  }
+  throw new Error('Не удалось определить здание по адресу организации. Вставьте ссылку на здание с /geo/ или ID плана.');
+}
+
+async function expandSharedLink(value,download) {
   const reply = await download(value,{redirect:'manual',signal:AbortSignal.timeout(10000)});
   const target = reply.headers.get('location');
   await reply.body?.cancel();
   if (reply.status < 300 || reply.status >= 400 || !target) {
     throw new Error('Короткая ссылка не раскрылась. Вставьте полный адрес из браузера.');
   }
-  return complexId(target);
+  return target;
 }
 
 export async function importBuilding(input, title, {root = 'imports', download = fetch} = {}) {
