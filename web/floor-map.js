@@ -76,27 +76,60 @@ export function createFloorMap(data, onRoomSelected) {
   function zoom(scale){let [x,y,w,h]=box;setBox([x+w*(1-scale)/2,y+h*(1-scale)/2,w*scale,h*scale])}
   el('plus').onclick=()=>zoom(.75);el('minus').onclick=()=>zoom(1.33);el('fit').onclick=()=>setBox(full);
   svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87)};
-  let drag;
+  const touches=new Map();
+  let drag,pinch;
+  function touchPair(){
+    const [a,b]=touches.values();
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
+  }
+  function mapPoint(x,y){
+    return new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
+  }
   svg.onpointerdown=e=>{
-    if(!e.isPrimary||e.button!==0)return;
-    drag={x:e.clientX,y:e.clientY,view:box,choices:e.target.roomChoices,moved:false};
+    if(e.button!==0)return;
+    if(e.pointerType==='touch'){
+      if(touches.size===2)return;
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    }
     svg.setPointerCapture(e.pointerId);
+    if(touches.size===2){
+      const pair=touchPair();
+      pinch={anchor:mapPoint(pair.x,pair.y),distance:Math.max(1,pair.distance),view:box};
+      drag=null;picker.hidden=true;
+    }else drag={id:e.pointerId,x:e.clientX,y:e.clientY,view:box,choices:e.target.roomChoices,moved:false};
   };
   svg.onpointermove=e=>{
-    if(!drag||!e.isPrimary)return;
+    if(touches.has(e.pointerId)){
+      touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(pinch){
+        const pair=touchPair();
+        const scale=Math.max(.05,Math.min(20,pinch.distance/Math.max(1,pair.distance)));
+        const [x,y,w,h]=pinch.view;
+        setBox([x,y,w*scale,h*scale]);
+        const current=mapPoint(pair.x,pair.y);
+        setBox([x+pinch.anchor.x-current.x,y+pinch.anchor.y-current.y,w*scale,h*scale]);
+        return;
+      }
+    }
+    if(!drag||drag.id!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!drag.moved&&Math.hypot(dx,dy)<5)return;
     drag.moved=true;picker.hidden=true;
     const [x,y,w,h]=drag.view,k=svg.getScreenCTM().a;
     setBox([x-dx/k,y-dy/k,w,h]);
   };
-  svg.onpointerup=e=>{
-    if(!e.isPrimary||!drag)return;
-    if(!drag.moved&&drag.choices)pick(drag.choices);
-    else picker.hidden=true;
-    drag=null;
+  function finish(e){
+    if(touches.delete(e.pointerId) && pinch){
+      pinch=null;
+      const [id,point]=touches.entries().next().value;
+      drag={id,...point,view:box,moved:true};
+    }else if(drag?.id===e.pointerId){
+      if(e.type==='pointerup'&&!drag.moved&&drag.choices)pick(drag.choices);
+      else picker.hidden=true;
+      drag=null;
+    }
   };
-  svg.onlostpointercapture=()=>drag=null;
+  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=finish;
 
   return {
     showFloor(name) {

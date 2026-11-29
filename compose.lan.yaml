@@ -1,0 +1,4 @@
+services:
+  navigator:
+    ports:
+      - "${NAVIGATOR_LAN_IP:?Set NAVIGATOR_LAN_IP}:8081:8080"
