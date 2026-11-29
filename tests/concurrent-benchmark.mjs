@@ -30,9 +30,9 @@ async function startInstrumentedServer() {
   process.on('message',()=>process.send(loads));
 }
 
-async function runSeries(scenario,order,models) {
+async function runSeries(scenario,order,models,capacity) {
   const child = fork(fileURLToPath(import.meta.url),['--server'],{
-    env:{...process.env,MODEL_CACHE_SIZE:'2'}
+    env:{...process.env,MODEL_CACHE_SIZE:String(capacity)}
   });
   const closed = once(child,'close');
   const batches = [];
@@ -73,7 +73,7 @@ async function runSeries(scenario,order,models) {
     }
     const status=fs.readFileSync('/proc/'+child.pid+'/status','utf8');
     return {scenario,batches,peak:Number(status.match(/^VmHWM:\s+(\d+) kB/m)[1])/1024,
-      evictions:previousLoads-Math.min(2,new Set(order).size)};
+      evictions:previousLoads-Math.min(capacity,new Set(order).size)};
   } finally { child.kill(); await closed; }
 }
 
@@ -90,12 +90,15 @@ async function benchmark(){
   });
   console.log(process.version,os.arch(),os.cpus()[0].model);
   const series=[];
+  const compare=process.argv.includes('--compare-capacities');
+  const scenarios=compare?['mixed-2','mixed-3']:['single','mixed'];
   for(const [i,order] of orders.entries()){
-    for(const scenario of (i%2?['mixed','single']:['single','mixed'])){
-      series.push(await runSeries(scenario,scenario==='mixed'?order:Array(3).fill(order[0]),models));
+    for(const scenario of (i%2?scenarios.toReversed():scenarios)){
+      const capacity=scenario==='mixed-3'?3:2;
+      series.push(await runSeries(scenario,scenario==='single'?Array(3).fill(order[0]):order,models,capacity));
     }
   }
-  for(const scenario of ['single','mixed']){
+  for(const scenario of scenarios){
     const runs=series.filter(s=>s.scenario===scenario);
     const batches=runs.flatMap(s=>s.batches), replies=batches.flatMap(b=>b.replies);
     console.log(scenario,JSON.stringify({requests:replies.length,requestMs:summary(replies.map(r=>r.ms)),
