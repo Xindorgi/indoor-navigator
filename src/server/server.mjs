@@ -1,6 +1,7 @@
 // Загрузка моделей корпусов и HTTP-интерфейс навигатора.
 import http from 'node:http';
 import fs from 'node:fs';
+import { cachedLoader } from './model-cache.mjs';
 import { Floor } from '../navigation/floor.mjs';
 import { readPlan } from '../navigation/read-plan.mjs';
 import { createRouteFinder } from '../navigation/route-finder.mjs';
@@ -9,17 +10,14 @@ const buildings = fs.readdirSync('data/buildings',{withFileTypes:true})
   .filter(entry=>entry.isDirectory()).map(({name:id})=>({
     id,name:read('data/buildings/'+id+'/building.json').name
   })).sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
-let current;
-function loadBuilding(id) {
-  if (current?.id===id) return current;
+const loadBuilding = cachedLoader(id => {
   const plan = readPlan('data/buildings/'+id);
   const report = read('build/'+id+'.json');
   const floors = plan.floorGeometries.map(g => new Floor(g, report.step));
   const rooms = new Map(report.catalog.map(r=>[r.id,r]));
   const route = createRouteFinder(floors, report.transitions);
-  current={id,rooms,route,map:JSON.stringify({floors:plan.floorGeometries,catalog:report.catalog})};
-  return current;
-}
+  return {id,rooms,route,map:JSON.stringify({floors:plan.floorGeometries,catalog:report.catalog})};
+}, Number(process.env.MODEL_CACHE_SIZE ?? 1));
 const assets=new Map();
 for (const [url,type] of Object.entries({
   '/':'text/html', '/app.js':'text/javascript', '/floor-map.js':'text/javascript', '/style.css':'text/css'

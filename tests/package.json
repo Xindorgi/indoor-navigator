@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test main-campus.test.mjs && node acceptance.mjs"
+    "test": "node --test main-campus.test.mjs model-cache.test.mjs && node acceptance.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"
