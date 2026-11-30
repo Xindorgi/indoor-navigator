@@ -24,7 +24,11 @@ async function showBuilding(){
     let key=counts.get(r.name)>1?r.name+' · этаж '+r.floor:r.name;
     if(names.has(key))key+=' · '+r.id;
     names.set(key,r);
-    const option=document.createElement('option');option.value=key;option.label=r.description||('Этаж '+r.floor);el('rooms').append(option);
+    const option=document.createElement('option');
+    option.value=key;
+    const details=r.description || (counts.get(r.name)>1 ? '' : 'Этаж '+r.floor);
+    option.label=details && details!==key ? key+' — '+details : key;
+    el('rooms').append(option);
   }
   const roomKeys=new Map(Array.from(names,([key,room])=>[room.id,key]));
   let version=0;
