@@ -18,4 +18,19 @@ for (let y = 0; y < size; y++) {
   rows.push(row);
 }
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="600" height="600" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="${path}"/></svg>`;
-console.log(JSON.stringify({rows, svg}));
+switch (process.argv[3]) {
+  case 'svg':
+    console.log(svg);
+    break;
+  case 'terminal':
+    for (const row of rows) {
+      const blocks = row.match(/0+|1+/g).map(run => {
+        const background = run[0] === '1' ? 40 : 47;
+        return `\x1b[${background}m${'  '.repeat(run.length)}`;
+      });
+      console.log(blocks.join('') + '\x1b[0m');
+    }
+    break;
+  default:
+    console.log(JSON.stringify({rows, svg}));
+}
