@@ -18,6 +18,12 @@ where docker >nul 2>&1 || (
     goto failed
 )
 docker info >nul 2>&1 && goto ready
+rem Starting Desktop does not fix a denied connection to the Docker API.
+docker info --format "{{.ServerVersion}}" 2>&1 | findstr /i /c:"permission denied" /c:"access is denied" >nul
+if not errorlevel 1 (
+    docker info --format "{{.ServerVersion}}"
+    goto failed
+)
 echo Starting Docker Desktop...
 if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" (
     start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
