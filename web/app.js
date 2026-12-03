@@ -18,17 +18,14 @@ async function showBuilding(){
   selector.onchange=()=>{const url=new URL(location.href);url.searchParams.set('building',selector.value);location.assign(url)};
   document.querySelector('h2').textContent=building.name;
   const data=await fetch('/api/map?building='+encodeURIComponent(building.id)).then(r=>r.json());
-  const names=new Map(), counts=new Map();
+  const names=new Map(), counts=new Map(), options=[];
   for(const r of data.catalog) counts.set(r.name,(counts.get(r.name)||0)+1);
   for(const r of data.catalog){
     let key=counts.get(r.name)>1?r.name+' · этаж '+r.floor:r.name;
     if(names.has(key))key+=' · '+r.id;
     names.set(key,r);
-    const option=document.createElement('option');
-    option.value=key;
     const details=r.description || (counts.get(r.name)>1 ? '' : 'Этаж '+r.floor);
-    option.label=details && details!==key ? key+' — '+details : key;
-    el('rooms').append(option);
+    options.push({key,label:details && details!==key ? key+' — '+details : key});
   }
   const roomKeys=new Map(Array.from(names,([key,room])=>[room.id,key]));
   let version=0;
@@ -44,10 +41,12 @@ async function showBuilding(){
   }
   const a=el('from'),b=el('to');
   if(building.id==='tulsu'){a.value='9-102';b.value='9-202'}
-  clear();a.oninput=b.oninput=()=>clear();
+  clear();
+  const closeFrom=setupRoomSuggestions(a,options,clear);
+  const closeTo=setupRoomSuggestions(b,options,clear);
   el('swap').onclick=()=>{[a.value,b.value]=[b.value,a.value];clear()};
   document.querySelector('form').onsubmit=async e=>{
-    e.preventDefault();clear();const id=version,from=names.get(a.value.trim()),to=names.get(b.value.trim());
+    e.preventDefault();closeFrom();closeTo();clear();const id=version,from=names.get(a.value.trim()),to=names.get(b.value.trim());
     if(!from||!to){result.textContent='Выберите оба объекта из списка.';return}
     try{
       const reply=await fetch('/api/route?'+new URLSearchParams({building:building.id,from:from.id,to:to.id})).then(r=>r.json());
@@ -58,4 +57,71 @@ async function showBuilding(){
       map.showRoute(segments,from.floor);
     }catch{if(id===version)result.textContent='Ошибка соединения. Повторите запрос.'}
   };
+}
+
+
+function setupRoomSuggestions(input, options, onChange){
+  const list=el(input.getAttribute('aria-controls'));
+  let matches=[], active=-1;
+  function close(){
+    list.hidden=true;
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
+    active=-1;
+  }
+  function show(query=''){
+    const search=query.trim().toLocaleLowerCase('ru');
+    matches=options.filter(option=>option.label.toLocaleLowerCase('ru').includes(search));
+    list.replaceChildren(...matches.map((option,index)=>{
+      const row=document.createElement('div');
+      row.id=list.id+'-'+index;
+      row.setAttribute('role','option');
+      row.setAttribute('aria-selected','false');
+      row.textContent=option.label;
+      return row;
+    }));
+    close();
+    if(!matches.length)return;
+    list.hidden=false;
+    list.scrollTop=0;
+    input.setAttribute('aria-expanded','true');
+  }
+  function choose(index){
+    input.value=matches[index].key;
+    close();
+    onChange();
+  }
+
+  input.addEventListener('focus',()=>show());
+  input.addEventListener('click',()=>{if(list.hidden)show()});
+  input.addEventListener('input',()=>{show(input.value);onChange()});
+  list.addEventListener('click',event=>{
+    const row=event.target.closest('[role="option"]');
+    if(row)choose(Array.from(list.children).indexOf(row));
+  });
+  document.addEventListener('click',event=>{
+    if(event.target!==input&&!list.contains(event.target))close();
+  });
+  input.addEventListener('keydown',event=>{
+    if(event.isComposing)return;
+    if(event.key==='Tab'||event.key==='Escape'){
+      if(event.key==='Escape'&&!list.hidden)event.preventDefault();
+      close();
+    }else if(event.key==='Enter'&&active>=0){
+      event.preventDefault();
+      choose(active);
+    }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      if(list.hidden)show();
+      if(list.hidden)return;
+      event.preventDefault();
+      list.children[active]?.setAttribute('aria-selected','false');
+      const step=event.key==='ArrowDown'?1:-1;
+      active=active<0&&step<0?matches.length-1:Math.max(0,Math.min(matches.length-1,active+step));
+      const row=list.children[active];
+      row.setAttribute('aria-selected','true');
+      input.setAttribute('aria-activedescendant',row.id);
+      row.scrollIntoView({block:'nearest'});
+    }
+  });
+  return close;
 }

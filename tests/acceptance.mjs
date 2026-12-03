@@ -25,10 +25,41 @@ async function build(a,b){
   await page.locator('#result button').first().waitFor();
   return page.locator('#result button').allTextContents();
 }
+async function countObjects(){
+  await from.click();
+  const count=await page.locator('#from-rooms [role=option]').count();
+  await from.press('Escape');
+  return count;
+}
 const view=()=>page.locator('#map').getAttribute('viewBox');
 const floor=num=>page.locator('#levels').getByRole('button',{name:String(num),exact:true}).click();
 await example('Открыть главную страницу','11 планов, 8 этажей, 370 целей',async()=>{
-  await open();return (await page.locator('#building option:not([value^="floors-"])').count())+' планов, '+(await page.locator('#levels button').count())+' этажей, '+(await page.locator('#rooms option').count())+' целей';
+  await open();return (await page.locator('#building option:not([value^="floors-"])').count())+' планов, '+(await page.locator('#levels button').count())+' этажей, '+(await countObjects())+' целей';
+});
+await example('Выбрать объекты касанием и построить маршрут','9-112 → 9-110',async()=>{
+  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  mobile.setDefaultTimeout(5000);
+  try{
+    await mobile.goto(base+'/');
+    await mobile.locator('#levels .active').waitFor();
+    await mobile.locator('#from').tap();
+    await mobile.locator('#from-rooms').getByRole('option',{name:/^9-112 —/}).tap();
+    await mobile.locator('#to').tap();
+    await mobile.locator('#to').fill('9-11');
+    const matches=await mobile.locator('#to-rooms').getByRole('option').allTextContents();
+    if(matches.length<2||matches.some(label=>!label.includes('9-11')))throw Error('Список не отфильтрован.');
+    await mobile.locator('#to-rooms').getByRole('option',{name:/^9-110 —/}).tap();
+    await mobile.locator('.primary').tap();
+    await mobile.locator('#result button').first().waitFor();
+    return (await mobile.locator('#result').innerText()).split('\n')[0];
+  }finally{await mobile.close()}
+});
+await example('Выбрать объект с клавиатуры',['9-110','false'],async()=>{
+  await open();
+  await to.fill('9-110');
+  await to.press('ArrowDown');
+  await to.press('Enter');
+  return [await to.inputValue(),await to.getAttribute('aria-expanded')];
 });
 await example('Ввести 9-102 и 9-110', ['Этаж 1 · До 9-110'],()=>build('9-102','9-110'));
 await example('Построить 9-102 → 9-202 и открыть последний этап','2 этапа, этаж 2, финиш Б',async()=>{
@@ -47,7 +78,7 @@ await example('Выбрать 4-й корпус, на плане указать 
     await page.getByRole('button',{name:action,exact:true}).click();
   }
   await submit.click();await page.locator('#result button').first().waitFor();
-  return await page.locator('h2').innerText()+'; '+await page.locator('#rooms option').count()+' целей; '+(await page.locator('#result').innerText()).split('\n')[0];
+  return await page.locator('h2').innerText()+'; '+await countObjects()+' целей; '+(await page.locator('#result').innerText()).split('\n')[0];
 });
 await example('Приблизительная цель 9-312','Приблизительный подход к 9-312.',async()=>{
   await open();await build('9-102','9-312');return page.getByText('Приблизительный подход к 9-312.',{exact:false}).last().innerText().then(s=>s.split('\n').find(l=>l.startsWith('Приблизительный')));
